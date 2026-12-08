@@ -33,7 +33,7 @@
                 <h6 class="card-title">ℹ️ Informations</h6>
                 <ul class="small">
                     <li>Vous devez être physiquement au champ</li>
-                    <li>Rayon autorisé : <strong>50 mètres</strong></li>
+                    <li>Rayon autorisé : <strong>{{ rayon_max|default:200 }} mètres</strong></li>
                     <li>La géolocalisation doit être activée</li>
                     <li>Connexion internet requise</li>
                 </ul>
@@ -45,12 +45,22 @@
 
 {% block extra_js %}
 <script>
+let verificationEnCours = false;
+
 // Vérifier automatiquement la position au chargement de la page
 document.addEventListener('DOMContentLoaded', function() {
     verifierPosition();
 });
 
 function verifierPosition() {
+    // Empêcher les appels multiples
+    if (verificationEnCours) {
+        console.log('Vérification déjà en cours, annulation...');
+        return;
+    }
+    
+    verificationEnCours = true;
+    
     const statusDiv = document.getElementById('status');
     const resultatDiv = document.getElementById('resultat');
     const btnRetester = document.getElementById('btn-retester');
@@ -62,6 +72,7 @@ function verifierPosition() {
     
     if (!navigator.geolocation) {
         afficherErreur('❌ Géolocalisation non supportée par votre navigateur');
+        verificationEnCours = false;
         return;
     }
     
@@ -86,12 +97,21 @@ function verifierPosition() {
                     longitude: longitude
                 })
             })
-            .then(response => response.json())
+            .then(response => {
+                if (!response.ok) {
+                    return response.json()
+                        .catch(() => ({ success: false, message: `Erreur serveur (${response.status})` }));
+                }
+                return response.json();
+            })
             .then(data => {
+                console.log('Réponse serveur:', data);
+                
                 statusDiv.classList.add('d-none');
                 resultatDiv.classList.remove('d-none');
                 
-                if (data.success) {
+                if (data.success === true) {
+                    // POSITION VALIDÉE - Redirection UNE SEULE FOIS
                     resultatDiv.innerHTML = `
                         <div class="alert alert-success">
                             <h5>✅ Position Validée !</h5>
@@ -100,11 +120,14 @@ function verifierPosition() {
                         </div>
                     `;
                     
-                    // Rediriger vers le formulaire après 2 secondes
+                    // Rediriger UNE SEULE FOIS après 2 secondes
+                    console.log('Redirection vers:', data.redirect_url);
                     setTimeout(function() {
                         window.location.href = data.redirect_url;
                     }, 2000);
+                    
                 } else {
+                    // POSITION REFUSÉE - Pas de redirection
                     resultatDiv.innerHTML = `
                         <div class="alert alert-danger">
                             <h5>❌ Position Refusée</h5>
@@ -113,30 +136,33 @@ function verifierPosition() {
                         </div>
                     `;
                     btnRetester.classList.remove('d-none');
+                    verificationEnCours = false;
                 }
             })
             .catch(error => {
-                console.error('Erreur:', error);
+                console.error('Erreur fetch:', error);
                 afficherErreur('❌ Erreur de connexion au serveur');
+                verificationEnCours = false;
             });
         },
-        // Erreur
+        // Erreur géolocalisation
         function(error) {
             let message = '';
             switch(error.code) {
                 case error.PERMISSION_DENIED:
-                    message = "❌ Vous avez refusé l'accès à la géolocalisation. Veuillez l'autoriser dans les paramètres de votre navigateur.";
+                    message = "❌ Vous avez refusé l'accès à la géolocalisation.";
                     break;
                 case error.POSITION_UNAVAILABLE:
-                    message = "❌ Impossible d'obtenir votre position. Vérifiez que le GPS est activé.";
+                    message = "❌ Impossible d'obtenir votre position.";
                     break;
                 case error.TIMEOUT:
-                    message = "❌ La demande de géolocalisation a expiré. Réessayez.";
+                    message = "❌ La demande de géolocalisation a expiré.";
                     break;
                 default:
-                    message = "❌ Erreur inconnue lors de la géolocalisation.";
+                    message = "❌ Erreur inconnue.";
             }
             afficherErreur(message);
+            verificationEnCours = false;
         },
         // Options
         {

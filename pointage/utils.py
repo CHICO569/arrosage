@@ -1,7 +1,9 @@
-# pointage/utils.py
-
+import logging
 import math
 from django.conf import settings
+
+logger = logging.getLogger(__name__)
+
 
 def calculer_distance_haversine(lat1, lon1, lat2, lon2):
     """
@@ -32,8 +34,9 @@ def calculer_distance_haversine(lat1, lon1, lat2, lon2):
 def verifier_position_champ(latitude, longitude):
     """
     Vérifie si l'utilisateur est dans le rayon autorisé du champ
-    Retourne (bool, distance_en_metres)
+    Retourne (dans_rayon: bool, distance: float)
     """
+    # Calculer la distance
     distance = calculer_distance_haversine(
         settings.CHAMP_LATITUDE,
         settings.CHAMP_LONGITUDE,
@@ -41,6 +44,14 @@ def verifier_position_champ(latitude, longitude):
         longitude
     )
     
+    # Vérifier si dans le rayon
     dans_rayon = distance <= settings.CHAMP_RAYON_METRES
-    
+
+    logger.debug(
+        "GPS Check: distance=%.2fm, rayon_max=%sm, dans_rayon=%s",
+        distance,
+        settings.CHAMP_RAYON_METRES,
+        dans_rayon,
+    )
+
     return dans_rayon, round(distance, 2)

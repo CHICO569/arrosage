@@ -68,7 +68,7 @@
                             <div class="card bg-success text-white">
                                 <div class="card-body text-center">
                                     <h5>✅ Validés</h5>
-                                    <h2>{{ arrosages|length }}</h2>
+                                    <h2>{{ arrosages_valides }}</h2>
                                 </div>
                             </div>
                         </div>
@@ -76,7 +76,7 @@
                             <div class="card bg-danger text-white">
                                 <div class="card-body text-center">
                                     <h5>❌ Invalidés</h5>
-                                    <h2>0</h2>
+                                    <h2>{{ arrosages_invalides }}</h2>
                                 </div>
                             </div>
                         </div>
@@ -84,7 +84,7 @@
                             <div class="card bg-info text-white">
                                 <div class="card-body text-center">
                                     <h5>📊 Total</h5>
-                                    <h2>{{ arrosages|length }}</h2>
+                                    <h2>{{ total_arrosages }}</h2>
                                 </div>
                             </div>
                         </div>

@@ -1,9 +1,11 @@
+{% load static %}
 <!DOCTYPE html>
 <html lang="fr">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}Pointage Arrosage{% endblock %}</title>
+    <link rel="icon" type="image/jpeg" href="{% static 'img/logo-agrotic.jpg' %}">
     
     <!-- Bootstrap CSS -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -35,6 +37,17 @@
             color: white;
             text-align: center;
         }
+        .footer-logo {
+            height: 70px;
+            margin-bottom: 10px;
+            border-radius: 50%;
+            object-fit: cover;
+        }
+        .navbar-logo {
+            height: 45px;
+            border-radius: 50%;
+            object-fit: cover;
+        }
     </style>
     
     {% block extra_css %}{% endblock %}
@@ -43,7 +56,10 @@
     <!-- Navbar -->
     <nav class="navbar navbar-expand-lg navbar-dark bg-success">
         <div class="container">
-            <a class="navbar-brand" href="{% url 'verifier_gps' %}">🌾 Pointage Arrosage</a>
+            <a class="navbar-brand d-flex align-items-center gap-2" href="{% url 'verifier_gps' %}">
+                <img src="{% static 'img/logo-agrotic.jpg' %}" alt="Logo AgroTIC" class="navbar-logo">
+                🌾 Pointage Arrosage
+            </a>
             <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
                 <span class="navbar-toggler-icon"></span>
             </button>
@@ -68,7 +84,10 @@
                             <span class="nav-link">👤 {{ user.username }}</span>
                         </li>
                         <li class="nav-item">
-                            <a class="nav-link" href="{% url 'logout' %}">Déconnexion</a>
+                            <form method="post" action="{% url 'logout' %}" class="d-inline">
+                                {% csrf_token %}
+                                <button type="submit" class="nav-link btn btn-link border-0">Déconnexion</button>
+                            </form>
                         </li>
                     {% else %}
                         <li class="nav-item">
@@ -85,7 +104,7 @@
         {% if messages %}
             {% for message in messages %}
                 <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
-                    {{ message }}
+                    {{ message|linebreaksbr }}
                     <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
                 </div>
             {% endfor %}
@@ -100,8 +119,10 @@
     <!-- Footer -->
     <footer>
         <div class="container">
+            <img src="{% static 'img/logo-agrotic.jpg' %}" alt="Logo AgroTIC" class="footer-logo">
             <p>&copy; 2025 Projet AgroTIC - Système de Pointage d'Arrosage</p>
-            <p>Développé pour l'amélioration de la traçabilité agricole</p>
+            <p>Pensé et conçu par la <strong>Promo 6 AgroTIC</strong></p>
+            <p>Développé par <strong>Maktar NDIAYE</strong> et <strong>Moustapha GUEYE</strong></p>
         </div>
     </footer>
 

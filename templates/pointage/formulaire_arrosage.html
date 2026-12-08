@@ -12,11 +12,17 @@
             <div class="card-body">
                 {% if arrosage_en_cours %}
                     <!-- Arrosage en cours -->
-                    <div class="alert alert-info">
+                    <div class="alert alert-info" id="alert-arrosage">
                         <h5>⏳ Arrosage en cours</h5>
                         <p><strong>Groupe :</strong> {{ arrosage_en_cours.groupe.nom }}</p>
                         <p><strong>Démarré à :</strong> {{ arrosage_en_cours.heure_debut|date:"d/m/Y H:i" }}</p>
                         <p class="mb-0"><strong>Durée écoulée :</strong> <span id="duree-ecoulee"></span></p>
+                        <p class="mb-0 mt-2" id="temps-restant" style="display:none;">
+                            <strong>⏰ Temps restant avant validation :</strong> <span id="temps-restant-text" class="text-danger fw-bold"></span>
+                        </p>
+                        <p class="mb-0 mt-2" id="temps-avant-invalidation" style="display:none;">
+                            <strong>⚠️ Temps avant invalidation :</strong> <span id="temps-invalidation-text" class="text-warning fw-bold"></span>
+                        </p>
                     </div>
                     
                     <form method="post" id="form-terminer">
@@ -26,30 +32,108 @@
                         <input type="hidden" name="longitude" id="longitude-fin">
                         
                         <div class="d-grid gap-2">
-                            <button type="submit" class="btn btn-danger btn-lg">
-                                🛑 Terminer l'Arrosage
+                            <button type="submit" class="btn btn-danger btn-lg" id="btn-terminer" disabled>
+                                🛑 Terminer l'Arrosage (minimum {{ duree_min }} minutes)
                             </button>
                         </div>
+                        
+                        <div class="text-center mt-2">
+                            <small class="text-muted" id="info-btn">Le bouton s'activera après {{ duree_min }} minutes d'arrosage</small>
+                        </div>
                     </form>
+                    
+                    <!-- Message d'invalidation (caché par défaut) -->
+                    <div class="alert alert-danger mt-3" id="alert-invalide" style="display:none;">
+                        <h5>❌ Arrosage Invalide</h5>
+                        <p>La durée maximale de {{ duree_max }} minutes a été dépassée.</p>
+                        <p class="mb-0">Veuillez reprendre l'arrosage avec un nouveau pointage.</p>
+                        <form method="post" class="mt-3">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="annuler">
+                            <div class="d-grid">
+                                <button type="submit" class="btn btn-warning btn-lg">
+                                    🔄 Reprendre l'Arrosage
+                                </button>
+                            </div>
+                        </form>
+                    </div>
                     
                     <script>
                         // Calculer et afficher la durée écoulée
                         const heureDebut = new Date("{{ arrosage_en_cours.heure_debut|date:'c' }}");
+                        const DUREE_MINIMALE = {{ duree_min }}; // minutes
+                        const DUREE_MAXIMALE = {{ duree_max }}; // minutes
                         
                         function mettreAJourDuree() {
                             const maintenant = new Date();
-                            const diff = maintenant - heureDebut;
-                            const minutes = Math.floor(diff / 60000);
-                            const secondes = Math.floor((diff % 60000) / 1000);
+                            const diff = Math.max(0, maintenant - heureDebut);
+                            const totalSec = Math.floor(diff / 1000);
+                            const minutes = Math.floor(totalSec / 60);
+                            const secondes = totalSec % 60;
                             
+                            // Afficher la durée écoulée
                             document.getElementById('duree-ecoulee').textContent = 
                                 `${minutes} min ${secondes} sec`;
                             
-                            // Changer la couleur si >= 20 minutes
-                            const alert = document.querySelector('.alert-info');
-                            if (minutes >= 20) {
+                            const alert = document.getElementById('alert-arrosage');
+                            const btnTerminer = document.getElementById('btn-terminer');
+                            const tempsRestantDiv = document.getElementById('temps-restant');
+                            const tempsRestantText = document.getElementById('temps-restant-text');
+                            const tempsInvalidationDiv = document.getElementById('temps-avant-invalidation');
+                            const tempsInvalidationText = document.getElementById('temps-invalidation-text');
+                            const infoBtn = document.getElementById('info-btn');
+                            const alertInvalide = document.getElementById('alert-invalide');
+                            const formTerminer = document.getElementById('form-terminer');
+                            
+                            if (diff > DUREE_MAXIMALE * 60000) {
+                                // ❌ Durée maximale dépassée - Arrosage invalide
+                                alert.style.display = 'none';
+                                formTerminer.style.display = 'none';
+                                alertInvalide.style.display = 'block';
+                                
+                            } else if (minutes >= DUREE_MINIMALE) {
+                                // ✅ Fenêtre valide - Activer le bouton
                                 alert.classList.remove('alert-info');
                                 alert.classList.add('alert-success');
+                                
+                                btnTerminer.disabled = false;
+                                btnTerminer.classList.remove('btn-secondary');
+                                btnTerminer.classList.add('btn-danger');
+                                btnTerminer.innerHTML = '🛑 Terminer l\'Arrosage';
+                                
+                                tempsRestantDiv.style.display = 'none';
+                                
+                                // Afficher le temps restant avant invalidation
+                                const totalSecAvantInvalidation = Math.max(0, DUREE_MAXIMALE * 60 - totalSec);
+                                const minutesAvantInvalidation = Math.floor(totalSecAvantInvalidation / 60);
+                                const secondesAvantInvalidation = totalSecAvantInvalidation % 60;
+                                
+                                tempsInvalidationDiv.style.display = 'block';
+                                tempsInvalidationText.textContent = `${minutesAvantInvalidation} min ${secondesAvantInvalidation} sec`;
+                                
+                                infoBtn.innerHTML = '✅ Vous pouvez maintenant terminer l\'arrosage';
+                                infoBtn.classList.remove('text-muted');
+                                infoBtn.classList.add('text-success');
+                                
+                            } else {
+                                // ⏳ Durée minimale non atteinte
+                                const totalSecRestantes = Math.max(0, DUREE_MINIMALE * 60 - totalSec);
+                                const minutesRestantes = Math.floor(totalSecRestantes / 60);
+                                const secondesRestantes = totalSecRestantes % 60;
+                                
+                                tempsRestantDiv.style.display = 'block';
+                                tempsRestantText.textContent = `${minutesRestantes} min ${secondesRestantes} sec`;
+                                tempsInvalidationDiv.style.display = 'none';
+                                
+                                btnTerminer.disabled = true;
+                                btnTerminer.classList.remove('btn-danger');
+                                btnTerminer.classList.add('btn-secondary');
+                                
+                                if (minutesRestantes === 0) {
+                                    btnTerminer.innerHTML = `🛑 Terminer l'Arrosage (encore moins d'1 min)`;
+                                } else {
+                                    btnTerminer.innerHTML = `🛑 Terminer l'Arrosage (encore ${minutesRestantes + (secondesRestantes > 0 ? 1 : 0)} min)`;
+                                }
                             }
                         }
                         
@@ -66,6 +150,11 @@
                                 return;
                             }
                             
+                            const btn = this.querySelector('button[type="submit"]');
+                            const originalText = btn.innerHTML;
+                            btn.disabled = true;
+                            btn.innerHTML = '📍 Vérification GPS...';
+                            
                             navigator.geolocation.getCurrentPosition(
                                 function(position) {
                                     document.getElementById('latitude-fin').value = position.coords.latitude;
@@ -73,6 +162,8 @@
                                     e.target.submit();
                                 },
                                 function(error) {
+                                    btn.disabled = false;
+                                    btn.innerHTML = originalText;
                                     alert('Erreur de géolocalisation : veuillez activer le GPS');
                                 },
                                 {
@@ -85,9 +176,11 @@
                     </script>
                 {% else %}
                     <!-- Démarrer un nouvel arrosage -->
-                    <form method="post">
+                    <form method="post" id="form-demarrer">
                         {% csrf_token %}
                         <input type="hidden" name="action" value="demarrer">
+                        <input type="hidden" name="latitude" id="latitude-debut">
+                        <input type="hidden" name="longitude" id="longitude-debut">
                         
                         <div class="mb-3">
                             <label for="groupe" class="form-label">
@@ -105,8 +198,11 @@
                             <h6>⚠️ Important</h6>
                             <ul class="mb-0 small">
                                 <li>Vous devez rester au champ pendant l'arrosage</li>
-                                <li>Durée minimale : <strong>20 minutes</strong></li>
+                                <li>Durée minimale : <strong>{{ duree_min }} minutes</strong></li>
+                                <li>Durée maximale : <strong>{{ duree_max }} minutes</strong></li>
                                 <li>Vous devrez revenir ici pour terminer</li>
+                                <li>Rayon autorisé : <strong>{{ rayon_max }} mètres</strong></li>
+                                <li class="text-danger"><strong>⚠️ Au-delà de {{ duree_max }} minutes, l'arrosage sera invalide !</strong></li>
                             </ul>
                         </div>
                         
@@ -116,6 +212,41 @@
                             </button>
                         </div>
                     </form>
+                    
+                    <script>
+                        // Récupérer la position GPS avant de soumettre
+                        document.getElementById('form-demarrer').addEventListener('submit', function(e) {
+                            e.preventDefault();
+                            
+                            if (!navigator.geolocation) {
+                                alert('Géolocalisation non supportée');
+                                return;
+                            }
+                            
+                            // Afficher un message de chargement
+                            const btn = this.querySelector('button[type="submit"]');
+                            btn.disabled = true;
+                            btn.innerHTML = '📍 Vérification GPS...';
+                            
+                            navigator.geolocation.getCurrentPosition(
+                                function(position) {
+                                    document.getElementById('latitude-debut').value = position.coords.latitude;
+                                    document.getElementById('longitude-debut').value = position.coords.longitude;
+                                    e.target.submit();
+                                },
+                                function(error) {
+                                    btn.disabled = false;
+                                    btn.innerHTML = '▶️ Démarrer l\'Arrosage';
+                                    alert('Erreur de géolocalisation : veuillez activer le GPS');
+                                },
+                                {
+                                    enableHighAccuracy: true,
+                                    timeout: 10000,
+                                    maximumAge: 0
+                                }
+                            );
+                        });
+                    </script>
                 {% endif %}
             </div>
         </div>
@@ -127,9 +258,10 @@
                 <ol class="small">
                     <li>Sélectionnez votre groupe d'arrosage</li>
                     <li>Cliquez sur "Démarrer l'Arrosage"</li>
-                    <li>Effectuez l'arrosage (minimum 20 minutes)</li>
-                    <li>Revenez sur cette page</li>
-                    <li>Cliquez sur "Terminer l'Arrosage"</li>
+                    <li>Effectuez l'arrosage (entre {{ duree_min }} et {{ duree_max }} minutes)</li>
+                    <li>Le bouton "Terminer" s'activera automatiquement après {{ duree_min }} minutes</li>
+                    <li>Revenez sur cette page et cliquez sur "Terminer l'Arrosage" <strong>avant {{ duree_max }} minutes</strong></li>
+                    <li class="text-danger"><strong>⚠️ Attention : après {{ duree_max }} minutes, l'arrosage sera invalide</strong></li>
                 </ol>
             </div>
         </div>

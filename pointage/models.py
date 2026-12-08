@@ -2,8 +2,7 @@
 
 from django.db import models
 from django.contrib.auth.models import User
-from django.utils import timezone
-from datetime import timedelta
+from django.conf import settings
 
 class GroupeArrosage(models.Model):
     """Représente un groupe/zone d'arrosage dans le champ"""
@@ -65,13 +64,25 @@ class Arrosage(models.Model):
             self.duree_minutes = int(delta.total_seconds() / 60)
             return self.duree_minutes
         return None
-    
+
     def valider_arrosage(self):
-        """Valide si durée >= 20 minutes"""
+        """Valide si la durée est comprise entre les bornes configurées"""
+        duree_min = getattr(settings, 'DUREE_MINIMALE_ARROSAGE', 15)
+        duree_max = getattr(settings, 'DUREE_MAXIMALE_ARROSAGE', 25)
+
         if self.duree_minutes is not None:
-            if self.duree_minutes >= 20:
-                self.statut = 'valide'
-            else:
+            if self.duree_minutes < duree_min:
                 self.statut = 'invalide'
-                self.commentaire = f"Durée insuffisante : {self.duree_minutes} minutes (minimum 20 minutes requis)"
+                self.commentaire = (
+                    f"Durée insuffisante : {self.duree_minutes} minutes "
+                    f"(minimum {duree_min} minutes requis)"
+                )
+            elif self.duree_minutes > duree_max:
+                self.statut = 'invalide'
+                self.commentaire = (
+                    f"Durée maximale dépassée ({self.duree_minutes} min > {duree_max} min)"
+                )
+            else:
+                self.statut = 'valide'
+                self.commentaire = None
             self.save()

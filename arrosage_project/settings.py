@@ -2,6 +2,7 @@
 
 import os
 from pathlib import Path
+from django.contrib.messages import constants as messages_constants
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -9,12 +10,19 @@ SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', 'ecz@g-r-249gkc5v*&p=q*y%6+&@9g
 
 DEBUG = os.environ.get('DJANGO_DEBUG', 'False') == 'True'
 
-ALLOWED_HOSTS = [
-    'localhost',
-    '127.0.0.1',
-    'votre-username.pythonanywhere.com',  # ← À remplacer
-    '*',
-] # Pour les tests. En production, mettez votre domaine
+_allowed_hosts_env = os.environ.get('DJANGO_ALLOWED_HOSTS', '')
+ALLOWED_HOSTS = (
+    [h.strip() for h in _allowed_hosts_env.split(',') if h.strip()]
+    if _allowed_hosts_env
+    else ['localhost', '127.0.0.1', '.pythonanywhere.com']
+)
+
+_csrf_origins_env = os.environ.get('DJANGO_CSRF_TRUSTED_ORIGINS', '')
+CSRF_TRUSTED_ORIGINS = (
+    [o.strip() for o in _csrf_origins_env.split(',') if o.strip()]
+    if _csrf_origins_env
+    else ['https://*.pythonanywhere.com']
+)
 
 # Application Definition
 INSTALLED_APPS = [
@@ -93,7 +101,7 @@ USE_TZ = True
 
 # Static files (CSS, JavaScript, Images)
 STATIC_URL = '/static/'
-STATICFILES_DIRS = [BASE_DIR / 'static']
+STATICFILES_DIRS = [BASE_DIR / 'static'] if (BASE_DIR / 'static').exists() else []
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 
 MEDIA_URL = '/media/'
@@ -101,8 +109,19 @@ MEDIA_ROOT = BASE_DIR / 'media'
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
-# Coordonnées GPS du champ (à adapter selon votre champ)
-CHAMP_LATITUDE = 14.16556   # environ 14°9′56″ N  
-CHAMP_LONGITUDE = -16.12322 # environ 16°7′24″ W  
+# Authentification et messages Bootstrap
+LOGIN_URL = 'login'
+LOGIN_REDIRECT_URL = 'formulaire_arrosage'
+MESSAGE_TAGS = {
+    messages_constants.ERROR: 'danger',
+}
 
-CHAMP_RAYON_METRES = 500 # Rayon autorisé en mètres
+# Coordonnées GPS du champ (à adapter selon votre champ)
+CHAMP_LATITUDE = 14.16254  # environ 14°9′56″ N
+CHAMP_LONGITUDE = -16.12505  # environ 16°7′24″ W
+
+CHAMP_RAYON_METRES = 200  # Rayon autorisé en mètres
+
+# Durée d'arrosage (en minutes)
+DUREE_MINIMALE_ARROSAGE = 15
+DUREE_MAXIMALE_ARROSAGE = 25
